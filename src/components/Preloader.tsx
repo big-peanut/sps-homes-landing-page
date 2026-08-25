@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
+import { onHeroVideoReady } from '../lib/hero-video-ready'
 
 export function Preloader() {
   const [progress, setProgress] = useState(0)
@@ -7,21 +8,48 @@ export function Preloader() {
 
   useEffect(() => {
     const start = performance.now()
-    const duration = 1800
+    const minDuration = 1800
+    // Absolute cap so a slow/broken connection never leaves the preloader stuck.
+    const maxWait = 5000
     let raf = 0
+    let minTimeElapsed = false
+    let videoReady = false
 
-    function tick(now: number) {
-      const elapsed = now - start
-      const pct = Math.min(100, Math.round((elapsed / duration) * 100))
-      setProgress(pct)
-      if (pct < 100) {
-        raf = requestAnimationFrame(tick)
-      } else {
+    function tryFinish() {
+      if (minTimeElapsed && videoReady) {
+        setProgress(100)
         setTimeout(() => setDone(true), 350)
       }
     }
+
+    const unsubscribe = onHeroVideoReady(() => {
+      videoReady = true
+      tryFinish()
+    })
+
+    const maxWaitTimer = setTimeout(() => {
+      videoReady = true
+      tryFinish()
+    }, maxWait)
+
+    function tick(now: number) {
+      const elapsed = now - start
+      const pct = Math.min(99, Math.round((elapsed / minDuration) * 100))
+      setProgress((prev) => (videoReady ? prev : pct))
+      if (elapsed < minDuration) {
+        raf = requestAnimationFrame(tick)
+      } else {
+        minTimeElapsed = true
+        tryFinish()
+      }
+    }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      unsubscribe()
+      clearTimeout(maxWaitTimer)
+    }
   }, [])
 
   return (

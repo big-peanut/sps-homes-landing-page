@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { ArrowUpRight, MapPin } from 'lucide-react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Property } from '../lib/data'
 
 interface PropertyCardProps {
@@ -11,6 +11,7 @@ interface PropertyCardProps {
 
 export function PropertyCard({ property, index, onOpen }: PropertyCardProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const containerRef = useRef<HTMLButtonElement>(null)
 
   function handleLoadedMetadata() {
     const v = videoRef.current
@@ -27,8 +28,55 @@ export function PropertyCard({ property, index, onOpen }: PropertyCardProps) {
     v.pause()
   }
 
+  // preload="metadata" only fetches the poster frame; start fetching the
+  // full video shortly before the card is on screen so it's buffered by
+  // the time it's visible instead of stalling on hover/scroll-in.
+  useEffect(() => {
+    const el = containerRef.current
+    const video = videoRef.current
+    if (!el || !video) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          video.preload = 'auto'
+          video.load()
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '400px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Hover events never fire on touch devices, so play the video whenever
+  // it scrolls into view on mobile/touch instead of waiting for a hover.
+  useEffect(() => {
+    const isTouch = window.matchMedia('(hover: none), (pointer: coarse)').matches
+    if (!isTouch) return
+
+    const el = containerRef.current
+    const video = videoRef.current
+    if (!el || !video) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          video.play().catch(() => {})
+        } else {
+          video.pause()
+        }
+      },
+      { threshold: 0.5 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <motion.button
+      ref={containerRef}
       type="button"
       data-cursor="hover"
       onClick={() => onOpen(property)}

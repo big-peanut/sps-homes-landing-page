@@ -10,6 +10,27 @@ export function OurPromise() {
   const sectionRef = useRef<HTMLElement>(null)
   const videoWrapRef = useRef<HTMLDivElement>(null)
 
+  // preload="none" defers fetching, so start the fetch ourselves once the
+  // section is getting close, instead of waiting for it to be on screen.
+  useEffect(() => {
+    const section = sectionRef.current
+    const video = section?.querySelector('video')
+    if (!section || !video) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          video.preload = 'auto'
+          video.load()
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '800px' },
+    )
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
   useEffect(() => {
     const section = sectionRef.current
     const videoWrap = videoWrapRef.current
@@ -87,6 +108,7 @@ export function OurPromise() {
               loop
               playsInline
               preload="none"
+              onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
             />
           </div>
 

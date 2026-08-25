@@ -2,6 +2,7 @@ import { motion, useScroll, useTransform } from 'motion/react'
 import { ChevronDown } from 'lucide-react'
 import { useRef } from 'react'
 import { COMPANY, PROPERTIES } from '../lib/data'
+import { markHeroVideoReady } from '../lib/hero-video-ready'
 import { useLeadModal } from '../lib/lead-modal'
 import { MagneticButton } from '../components/MagneticButton'
 import { RevealText } from '../components/RevealText'
@@ -39,6 +40,8 @@ export function Hero() {
           loop
           playsInline
           preload="auto"
+          onCanPlay={markHeroVideoReady}
+          onError={markHeroVideoReady}
         />
       </motion.div>
 

@@ -1,10 +1,35 @@
+import { useEffect, useRef } from 'react'
 import { FadeUp, RevealText } from '../components/RevealText'
 import { LeadForm } from '../components/LeadForm'
 
 export function LeadCapture() {
+  const sectionRef = useRef<HTMLElement>(null)
+
+  // preload="none" defers fetching, so start the fetch ourselves once the
+  // section is getting close, instead of waiting for it to be on screen.
+  useEffect(() => {
+    const section = sectionRef.current
+    const video = section?.querySelector('video')
+    if (!section || !video) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          video.preload = 'auto'
+          video.load()
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '800px' },
+    )
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <section
       id="contact"
+      ref={sectionRef}
       className="relative overflow-hidden bg-ivory-50 py-28 text-ink-950 lg:py-40 dark:bg-ink-950 dark:text-ivory-50"
     >
       <video
@@ -15,6 +40,7 @@ export function LeadCapture() {
         loop
         playsInline
         preload="none"
+        onCanPlay={(e) => e.currentTarget.play().catch(() => {})}
       />
       <div className="absolute inset-0 bg-gradient-to-b from-ivory-50 via-ivory-50/85 to-ivory-50 dark:from-ink-950 dark:via-ink-950/85 dark:to-ink-950" />
 
